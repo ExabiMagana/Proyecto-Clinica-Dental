@@ -1,0 +1,6 @@
+@ClinicaDentalAPI_HostAddress = http://localhost:5249
+
+GET {{ClinicaDentalAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

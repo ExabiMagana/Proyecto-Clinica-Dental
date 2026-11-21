@@ -1,0 +1,19 @@
+# Archivos generados por .NET y Visual Studio
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+
+# Configuración y credenciales locales
+appsettings.*.json
+!appsettings*.example.json
+.env
+.env.*
+*.pfx
+
+# Archivos de pacientes y bases locales
+uploads/
+*.bak
+*.mdf
+*.ldf
