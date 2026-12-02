@@ -1,0 +1,3 @@
+[submodule "clinica-dental"]
+	path = clinica-dental
+	url = https://github.com/ExabiMagana/clinica-dental.git

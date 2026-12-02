@@ -56,3 +56,13 @@ dotnet serve -p 5500 --default-extensions
 ```
 
 Abre [Clínica Dental](http://localhost:5500) o [Swagger](https://localhost:7001/swagger).
+
+### Probar desde otro dispositivo en la misma red
+
+Con la base local de pruebas configurada, ejecuta desde la raíz del proyecto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\iniciar-red-local.ps1
+```
+
+Conecta el dispositivo a la misma red y abre la dirección que imprime el script. En este modo, el puerto `5501` sirve el frontend y redirige las solicitudes a la API local. Si el firewall bloquea el acceso, permite TCP `5501` en el perfil privado. Usa datos ficticios, porque este modo funciona por HTTP. Pulsa **Ctrl+C** para detenerlo.

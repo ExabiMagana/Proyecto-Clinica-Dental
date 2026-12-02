@@ -182,6 +182,15 @@ builder.Services.AddRateLimiter(options =>
 // ═══════════════════════════════════════════════
 var app = builder.Build();
 
+if (app.Configuration.GetValue<bool>("Demo:Sembrar"))
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Los datos de demostración solo se cargan en Development.");
+
+    await DemoSeeder.CargarAsync(app.Services, app.Configuration, app.Environment.ContentRootPath);
+    return;
+}
+
 // ═══════════════════════════════════════════════
 // 9. PIPELINE HTTP
 // ═══════════════════════════════════════════════

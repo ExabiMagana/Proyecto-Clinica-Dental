@@ -30,15 +30,15 @@ Start-Process powershell -ArgumentList @(
 )
 
 Write-Host "Listo. Se abrieron dos ventanas:" -ForegroundColor Green
-Write-Host "  - API:      https://localhost:7001/swagger" -ForegroundColor Yellow
-Write-Host "  - Frontend: http://localhost:5500" -ForegroundColor Yellow
+Write-Host "  - API:      https://192.168.1.180:7001/swagger" -ForegroundColor Yellow
+Write-Host "  - Frontend: http://192.168.1.180:5500" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "Espera unos segundos a que la API termine de arrancar." -ForegroundColor DarkGray
 Write-Host ""
 
 # Abrir el navegador automáticamente después de un pequeño delay
 Start-Sleep -Seconds 6
-Start-Process "https://localhost:7001/swagger"
-Start-Process "http://localhost:5500"
+Start-Process "https://192.168.1.180:7001/swagger"
+Start-Process "http://192.168.1.180:5500"
 
 Write-Host "Esta ventana se puede cerrar." -ForegroundColor DarkGray
