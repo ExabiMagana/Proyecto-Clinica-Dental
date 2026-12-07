@@ -1,5 +1,6 @@
-﻿using ClinicaDentalAPI.Data;
+using ClinicaDentalAPI.Data;
 using ClinicaDentalAPI.DTOs.Reportes;
+using ClinicaDentalAPI.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClinicaDentalAPI.Services;
@@ -15,8 +16,31 @@ public class ReporteService
         _db = db;
     }
 
+    private IQueryable<Cita> CitasDel(int? id) =>
+        id is int odontologoId ? _db.Citas.Where(c => c.OdontologoId == odontologoId) : _db.Citas;
+
+    private IQueryable<Consulta> ConsultasDel(int? id) =>
+        id is int odontologoId ? _db.Consultas.Where(c => c.OdontologoId == odontologoId) : _db.Consultas;
+
+    private IQueryable<Tratamiento> TratamientosDel(int? id) =>
+        id is int odontologoId
+            ? _db.Tratamientos.Where(t => t.Consulta != null && t.Consulta.OdontologoId == odontologoId)
+            : _db.Tratamientos;
+
+    private IQueryable<Paciente> PacientesDel(int? id) =>
+        id is int odontologoId
+            ? _db.Pacientes.Where(p => p.Citas.Any(c => c.OdontologoId == odontologoId) ||
+                p.Consultas.Any(c => c.OdontologoId == odontologoId))
+            : _db.Pacientes;
+
+    private IQueryable<Archivo> ArchivosDel(int? id) =>
+        id is int odontologoId
+            ? _db.Archivos.Where(a => a.UsuarioSubidaId == odontologoId ||
+                (a.Consulta != null && a.Consulta.OdontologoId == odontologoId))
+            : _db.Archivos;
+
     // Para dashboard
-    public async Task<ResumenDashboardDto> ObtenerResumenAsync()
+    public async Task<ResumenDashboardDto> ObtenerResumenAsync(int? odontologoId = null)
     {
         var hoy = DateTime.Today;
         var manana = hoy.AddDays(1);
@@ -25,28 +49,28 @@ public class ReporteService
 
         var dto = new ResumenDashboardDto
         {
-            PacientesActivos = await _db.Pacientes.CountAsync(p => p.Activo),
-            PacientesNuevosMes = await _db.Pacientes
+            PacientesActivos = await PacientesDel(odontologoId).CountAsync(p => p.Activo),
+            PacientesNuevosMes = await PacientesDel(odontologoId)
                 .CountAsync(p => p.FechaCreacion >= inicioMes && p.FechaCreacion < inicioMesSiguiente),
 
-            CitasHoy = await _db.Citas
+            CitasHoy = await CitasDel(odontologoId)
                 .CountAsync(c => c.FechaHoraInicio >= hoy && c.FechaHoraInicio < manana),
 
-            CitasPendientesHoy = await _db.Citas
+            CitasPendientesHoy = await CitasDel(odontologoId)
                 .Where(c => c.FechaHoraInicio >= hoy && c.FechaHoraInicio < manana)
                 .CountAsync(c => c.EstadoCita.Nombre == "Programada" ||
                                  c.EstadoCita.Nombre == "Confirmada"),
 
-            ConsultasMes = await _db.Consultas
+            ConsultasMes = await ConsultasDel(odontologoId)
                 .CountAsync(c => c.Fecha >= inicioMes && c.Fecha < inicioMesSiguiente),
 
-            TratamientosPendientes = await _db.Tratamientos
+            TratamientosPendientes = await TratamientosDel(odontologoId)
                 .CountAsync(t => t.EstadoTratamiento.Nombre == "Pendiente"),
 
-            TratamientosEnProceso = await _db.Tratamientos
+            TratamientosEnProceso = await TratamientosDel(odontologoId)
                 .CountAsync(t => t.EstadoTratamiento.Nombre == "EnProceso"),
 
-            ArchivosSubidosMes = await _db.Archivos
+            ArchivosSubidosMes = await ArchivosDel(odontologoId)
                 .CountAsync(a => a.FechaSubida >= inicioMes && a.FechaSubida < inicioMesSiguiente)
         };
 
@@ -54,14 +78,14 @@ public class ReporteService
     }
 
     // Citas en periodo de tiempo
-    public async Task<CitasPorPeriodoDto> ObtenerCitasPorPeriodoAsync(DateTime desde, DateTime hasta)
+    public async Task<CitasPorPeriodoDto> ObtenerCitasPorPeriodoAsync(DateTime desde, DateTime hasta, int? odontologoId = null)
     {
         // Total
-        var total = await _db.Citas
+        var total = await CitasDel(odontologoId)
             .CountAsync(c => c.FechaHoraInicio >= desde && c.FechaHoraInicio <= hasta);
 
         // Por mes
-        var porMesRaw = await _db.Citas
+        var porMesRaw = await CitasDel(odontologoId)
             .Where(c => c.FechaHoraInicio >= desde && c.FechaHoraInicio <= hasta)
             .GroupBy(c => new { c.FechaHoraInicio.Year, c.FechaHoraInicio.Month })
             .Select(g => new
@@ -84,7 +108,7 @@ public class ReporteService
             .ToList();
 
         // Por estado
-        var porEstado = await _db.Citas
+        var porEstado = await CitasDel(odontologoId)
             .Where(c => c.FechaHoraInicio >= desde && c.FechaHoraInicio <= hasta)
             .GroupBy(c => c.EstadoCita.Nombre)
             .Select(g => new ConteoPorEstadoDto
@@ -106,12 +130,12 @@ public class ReporteService
     }
 
     // Consultas en periodo de tiempo
-    public async Task<ConsultasPorPeriodoDto> ObtenerConsultasPorPeriodoAsync(DateTime desde, DateTime hasta)
+    public async Task<ConsultasPorPeriodoDto> ObtenerConsultasPorPeriodoAsync(DateTime desde, DateTime hasta, int? odontologoId = null)
     {
-        var total = await _db.Consultas
+        var total = await ConsultasDel(odontologoId)
             .CountAsync(c => c.Fecha >= desde && c.Fecha <= hasta);
 
-        var porMesRaw = await _db.Consultas
+        var porMesRaw = await ConsultasDel(odontologoId)
             .Where(c => c.Fecha >= desde && c.Fecha <= hasta)
             .GroupBy(c => new { c.Fecha.Year, c.Fecha.Month })
             .Select(g => new
@@ -143,9 +167,9 @@ public class ReporteService
     }
 
     // Tratamientos por estado
-    public async Task<TratamientosPorEstadoDto> ObtenerTratamientosPorEstadoAsync()
+    public async Task<TratamientosPorEstadoDto> ObtenerTratamientosPorEstadoAsync(int? odontologoId = null)
     {
-        var conteos = await _db.Tratamientos
+        var conteos = await TratamientosDel(odontologoId)
             .GroupBy(t => t.EstadoTratamiento.Nombre)
             .Select(g => new { Estado = g.Key, Total = g.Count() })
             .ToListAsync();
@@ -181,12 +205,12 @@ public class ReporteService
     }
 
     // Ranking de tratamientos por tipo
-    public async Task<TratamientosPorTipoDto> ObtenerTratamientosPorTipoAsync(DateTime desde, DateTime hasta, int limite)
+    public async Task<TratamientosPorTipoDto> ObtenerTratamientosPorTipoAsync(DateTime desde, DateTime hasta, int limite, int? odontologoId = null)
     {
         if (limite < 1) limite = 10;
         if (limite > 50) limite = 50;
 
-        var agrupado = await _db.Tratamientos
+        var agrupado = await TratamientosDel(odontologoId)
             .Where(t => t.FechaInicio >= desde && t.FechaInicio <= hasta)
             .GroupBy(t => new { t.TipoTratamientoId, t.TipoTratamiento.Nombre })
             .Select(g => new ConteoPorTipoDto
@@ -199,7 +223,7 @@ public class ReporteService
             .Take(limite)
             .ToListAsync();
 
-        var total = await _db.Tratamientos
+        var total = await TratamientosDel(odontologoId)
             .CountAsync(t => t.FechaInicio >= desde && t.FechaInicio <= hasta);
 
         return new TratamientosPorTipoDto
@@ -212,12 +236,12 @@ public class ReporteService
     }
 
     // Conteo de Pacientes nuevo, por año
-    public async Task<PacientesNuevosPorMesDto> ObtenerPacientesNuevosPorMesAsync(int anio)
+    public async Task<PacientesNuevosPorMesDto> ObtenerPacientesNuevosPorMesAsync(int anio, int? odontologoId = null)
     {
         var inicio = new DateTime(anio, 1, 1);
         var fin = inicio.AddYears(1);
 
-        var porMesRaw = await _db.Pacientes
+        var porMesRaw = await PacientesDel(odontologoId)
             .Where(p => p.FechaCreacion >= inicio && p.FechaCreacion < fin)
             .GroupBy(p => p.FechaCreacion.Month)
             .Select(g => new { Mes = g.Key, Total = g.Count() })
@@ -244,18 +268,19 @@ public class ReporteService
     }
 
     // Actividad de los odontologos
-    public async Task<ActividadOdontologosDto> ObtenerActividadOdontologosAsync(DateTime desde, DateTime hasta)
+    public async Task<ActividadOdontologosDto> ObtenerActividadOdontologosAsync(DateTime desde, DateTime hasta, int? odontologoId = null)
     {
         // Traemos todos los usuarios con rol Odontologo o Administrador activos
         var odontologos = await _db.Usuarios
             .AsNoTracking()
             .Include(u => u.Rol)
             .Where(u => u.Activo && (u.Rol.Nombre == "Odontologo" || u.Rol.Nombre == "Administrador"))
+            .Where(u => odontologoId == null || u.Id == odontologoId)
             .Select(u => new { u.Id, u.NombreCompleto })
             .ToListAsync();
 
         // Citas agrupadas por odontólogo y estado
-        var citas = await _db.Citas
+        var citas = await CitasDel(odontologoId)
             .Where(c => c.FechaHoraInicio >= desde && c.FechaHoraInicio <= hasta)
             .GroupBy(c => new { c.OdontologoId, c.EstadoCita.Nombre })
             .Select(g => new
@@ -267,14 +292,14 @@ public class ReporteService
             .ToListAsync();
 
         // Consultas por odontólogo
-        var consultas = await _db.Consultas
+        var consultas = await ConsultasDel(odontologoId)
             .Where(c => c.Fecha >= desde && c.Fecha <= hasta)
             .GroupBy(c => c.OdontologoId)
             .Select(g => new { OdontologoId = g.Key, Total = g.Count() })
             .ToListAsync();
 
         // Tratamientos iniciados por odontólogo (por medio de una consulta)
-        var tratamientos = await _db.Tratamientos
+        var tratamientos = await TratamientosDel(odontologoId)
             .Where(t => t.FechaInicio >= desde && t.FechaInicio <= hasta && t.ConsultaId != null)
             .GroupBy(t => t.Consulta!.OdontologoId)
             .Select(g => new { OdontologoId = g.Key, Total = g.Count() })

@@ -187,6 +187,13 @@ if (app.Configuration.GetValue<bool>("Demo:Sembrar"))
     if (!app.Environment.IsDevelopment())
         throw new InvalidOperationException("Los datos de demostración solo se cargan en Development.");
 
+    if (app.Configuration.GetValue<bool>("Demo:PrepararBase"))
+    {
+        using var alcance = app.Services.CreateScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ClinicaDentalDbContext>();
+        await db.Database.MigrateAsync();
+        await DbSeeder.SembrarUsuariosInicialesAsync(app.Services);
+    }
     await DemoSeeder.CargarAsync(app.Services, app.Configuration, app.Environment.ContentRootPath);
     return;
 }

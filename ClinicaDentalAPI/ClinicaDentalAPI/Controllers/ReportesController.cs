@@ -2,6 +2,7 @@
 using ClinicaDentalAPI.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace ClinicaDentalAPI.Controllers;
 
@@ -17,14 +18,23 @@ public class ReportesController : ControllerBase
         _service = service;
     }
 
+    private async Task<IActionResult> ConAlcance<T>(Func<int?, Task<T>> obtener)
+    {
+        if (!User.IsInRole("Odontologo"))
+            return Ok(await obtener(null));
+        if (!int.TryParse(User.FindFirstValue("uid"), out var odontologoId) || odontologoId <= 0)
+            return Unauthorized(new { mensaje = "No se pudo identificar al odontólogo de esta sesión." });
+
+        return Ok(await obtener(odontologoId));
+    }
+
     // Para dashboard
     [HttpGet("resumen")]
     [ProducesResponseType(typeof(ResumenDashboardDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Resumen()
     {
-        var dto = await _service.ObtenerResumenAsync();
-        return Ok(dto);
+        return await ConAlcance(_service.ObtenerResumenAsync);
     }
 
 
@@ -38,8 +48,7 @@ public class ReportesController : ControllerBase
         if (error != null)
             return BadRequest(new { mensaje = error });
 
-        var dto = await _service.ObtenerCitasPorPeriodoAsync(desde, hasta);
-        return Ok(dto);
+        return await ConAlcance(id => _service.ObtenerCitasPorPeriodoAsync(desde, hasta, id));
     }
 
 
@@ -53,8 +62,7 @@ public class ReportesController : ControllerBase
         if (error != null)
             return BadRequest(new { mensaje = error });
 
-        var dto = await _service.ObtenerConsultasPorPeriodoAsync(desde, hasta);
-        return Ok(dto);
+        return await ConAlcance(id => _service.ObtenerConsultasPorPeriodoAsync(desde, hasta, id));
     }
 
 
@@ -65,8 +73,7 @@ public class ReportesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> TratamientosPorEstado()
     {
-        var dto = await _service.ObtenerTratamientosPorEstadoAsync();
-        return Ok(dto);
+        return await ConAlcance(_service.ObtenerTratamientosPorEstadoAsync);
     }
 
 
@@ -84,8 +91,7 @@ public class ReportesController : ControllerBase
         if (error != null)
             return BadRequest(new { mensaje = error });
 
-        var dto = await _service.ObtenerTratamientosPorTipoAsync(desde, hasta, limite);
-        return Ok(dto);
+        return await ConAlcance(id => _service.ObtenerTratamientosPorTipoAsync(desde, hasta, limite, id));
     }
 
 
@@ -99,8 +105,7 @@ public class ReportesController : ControllerBase
         if (y < 2000 || y > 2100)
             return BadRequest(new { mensaje = "El año debe estar entre 2000 y 2100." });
 
-        var dto = await _service.ObtenerPacientesNuevosPorMesAsync(y);
-        return Ok(dto);
+        return await ConAlcance(id => _service.ObtenerPacientesNuevosPorMesAsync(y, id));
     }
 
 
@@ -114,7 +119,6 @@ public class ReportesController : ControllerBase
         if (error != null)
             return BadRequest(new { mensaje = error });
 
-        var dto = await _service.ObtenerActividadOdontologosAsync(desde, hasta);
-        return Ok(dto);
+        return await ConAlcance(id => _service.ObtenerActividadOdontologosAsync(desde, hasta, id));
     }
 }

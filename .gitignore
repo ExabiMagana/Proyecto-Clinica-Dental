@@ -17,3 +17,7 @@ uploads/
 *.bak
 *.mdf
 *.ldf
+
+# Artefactos locales ajenos a la aplicación
+/output/pdf/
+/tmp/pdfs/

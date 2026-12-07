@@ -87,6 +87,8 @@ public class PacienteService
                 return (null, $"Ya existe un paciente con el documento '{dto.Documento}'.");
         }
 
+        if (ValidarResponsable(dto.FechaNacimiento, dto.Documento, dto.ContactoEmergenciaNombre, dto.ContactoEmergenciaTelefono) is { } errorResponsable)
+            return (null, errorResponsable);
         if (dto.FechaNacimiento.Date > DateTime.Today)
             return (null, "La fecha de nacimiento no puede ser futura.");
 
@@ -127,6 +129,8 @@ public class PacienteService
                 return (null, $"Ya existe otro paciente con el documento '{dto.Documento}'.", false);
         }
 
+        if (ValidarResponsable(dto.FechaNacimiento, dto.Documento, dto.ContactoEmergenciaNombre, dto.ContactoEmergenciaTelefono) is { } errorResponsable)
+            return (null, errorResponsable, false);
         if (dto.FechaNacimiento.Date > DateTime.Today)
             return (null, "La fecha de nacimiento no puede ser futura.", false);
 
@@ -190,7 +194,17 @@ public class PacienteService
         FechaModificacion = p.FechaModificacion
     };
 
-    private static int CalcularEdad(DateTime fechaNacimiento)
+    private static string? ValidarResponsable(DateTime nacimiento, string? documento, string? nombre, string? telefono)
+    {
+        if (nacimiento.Date > DateTime.Today || CalcularEdad(nacimiento) >= 18) return null;
+        if (System.Text.RegularExpressions.Regex.IsMatch(documento?.Trim() ?? "", @"^[0-9]{8}[\s-]?[0-9]$"))
+            return "El documento de un paciente menor de 18 años no puede ser un DUI.";
+        return string.IsNullOrWhiteSpace(nombre) || string.IsNullOrWhiteSpace(telefono)
+            ? "Para un paciente menor de 18 años se requiere el nombre y teléfono de su responsable."
+            : null;
+    }
+
+    internal static int CalcularEdad(DateTime fechaNacimiento)
     {
         var hoy = DateTime.Today;
         var edad = hoy.Year - fechaNacimiento.Year;

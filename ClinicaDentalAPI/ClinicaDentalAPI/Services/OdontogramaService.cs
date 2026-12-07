@@ -14,6 +14,8 @@ public class OdontogramaService
         "31","32","33","34","35","36","37","38",
         "41","42","43","44","45","46","47","48"
     };
+    private static readonly HashSet<string> DientesTemporales = Enumerable.Range(5, 4)
+        .SelectMany(cuadrante => Enumerable.Range(1, 5).Select(posicion => $"{cuadrante}{posicion}")).ToHashSet();
 
     private const int EstadoSanoId = 1;
 
@@ -75,7 +77,8 @@ public class OdontogramaService
                 Observaciones = "Versión inicial generada automáticamente."
             };
 
-            foreach (var numero in DientesValidos)
+            var denticionInicial = PacienteService.CalcularEdad(paciente.FechaNacimiento) < 18 ? DientesTemporales : DientesValidos;
+            foreach (var numero in denticionInicial)
             {
                 actual.Detalles.Add(new OdontogramaDetalle
                 {
@@ -163,11 +166,15 @@ public class OdontogramaService
         if (dto.Dientes == null || dto.Dientes.Count == 0)
             return (null, "Debe enviar al menos un diente.", false);
 
+        var temporal = dto.Dientes.Any(d => DientesTemporales.Contains(d.NumeroDiente));
+        if (temporal && PacienteService.CalcularEdad(paciente.FechaNacimiento) >= 18)
+            return (null, "Solo se puede registrar una versión de dentición temporal para un menor de 18 años.", false);
+        var denticion = temporal ? DientesTemporales : DientesValidos;
         var numerosEnviados = new HashSet<string>();
         foreach (var d in dto.Dientes)
         {
-            if (!DientesValidos.Contains(d.NumeroDiente))
-                return (null, $"Número de diente inválido: '{d.NumeroDiente}'. Debe usar nomenclatura FDI (11-18, 21-28, 31-38, 41-48).", false);
+            if (!denticion.Contains(d.NumeroDiente))
+                return (null, $"El diente '{d.NumeroDiente}' no corresponde a la dentición de esta versión.", false);
 
             if (!numerosEnviados.Add(d.NumeroDiente))
                 return (null, $"Diente duplicado en el envío: '{d.NumeroDiente}'.", false);
@@ -187,13 +194,17 @@ public class OdontogramaService
         }
 
         // Cambiar actual a la nueva
-        using var tx = await _db.Database.BeginTransactionAsync();
+        using var tx = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
             // todas como no-actuales
             var versionesActuales = await _db.Odontogramas
+                .Include(o => o.Detalles)
                 .Where(o => o.PacienteId == pacienteId && o.EsActual)
                 .ToListAsync();
+
+            if (temporal && versionesActuales.Any(o => o.Detalles.Any(d => DientesValidos.Contains(d.NumeroDiente))))
+                return (null, "Una dentición permanente no puede volver a temporal.", false);
 
             foreach (var v in versionesActuales)
                 v.EsActual = false;
@@ -214,7 +225,7 @@ public class OdontogramaService
                 d => new { d.EstadoDentalId, d.Observacion });
 
             // Insertar los dientes los enviados con su estado, el resto como "Sano"
-            foreach (var numero in DientesValidos)
+            foreach (var numero in denticion)
             {
                 if (enviados.TryGetValue(numero, out var item))
                 {
@@ -256,7 +267,7 @@ public class OdontogramaService
         }
     }
 
-    public async Task<(OdontogramaComparacionDto? comparacion, string? error)> CompararAsync(int versionAId, int versionBId)
+    public async Task<(OdontogramaComparacionDto? comparacion, string? error)> CompararAsync(int versionAId, int versionBId, int? pacienteId = null)
     {
         if (versionAId == versionBId)
             return (null, "Las versiones a comparar deben ser diferentes.");
@@ -279,12 +290,15 @@ public class OdontogramaService
         if (versionA.PacienteId != versionB.PacienteId)
             return (null, "Las versiones pertenecen a pacientes distintos.");
 
+        if (pacienteId.HasValue && versionA.PacienteId != pacienteId.Value)
+            return (null, "Las versiones deben pertenecer al paciente seleccionado.");
+
         var dictA = versionA.Detalles.ToDictionary(d => d.NumeroDiente);
         var dictB = versionB.Detalles.ToDictionary(d => d.NumeroDiente);
 
         var cambios = new List<CambioDienteDto>();
 
-        foreach (var numero in DientesValidos.OrderBy(n => n))
+        foreach (var numero in dictA.Keys.Union(dictB.Keys).OrderBy(n => n))
         {
             dictA.TryGetValue(numero, out var dA);
             dictB.TryGetValue(numero, out var dB);
@@ -292,23 +306,29 @@ public class OdontogramaService
             var estadoA = dA?.EstadoDental?.Nombre ?? "Sin registro";
             var estadoB = dB?.EstadoDental?.Nombre ?? "Sin registro";
 
-            if (estadoA != estadoB)
+            if (dA?.EstadoDentalId != dB?.EstadoDentalId || dA?.Observacion != dB?.Observacion)
             {
                 cambios.Add(new CambioDienteDto
                 {
                     NumeroDiente = numero,
                     EstadoAnterior = estadoA,
-                    EstadoNuevo = estadoB
+                    EstadoNuevo = estadoB,
+                    ObservacionAnterior = dA?.Observacion,
+                    ObservacionNueva = dB?.Observacion
                 });
             }
         }
 
         return (new OdontogramaComparacionDto
         {
+            PacienteId = versionA.PacienteId,
+            MismaDenticion = dictA.Keys.Any(DientesTemporales.Contains) == dictB.Keys.Any(DientesTemporales.Contains),
             VersionAId = versionA.Id,
             VersionAFecha = versionA.Fecha,
+            VersionAObservaciones = versionA.Observaciones,
             VersionBId = versionB.Id,
             VersionBFecha = versionB.Fecha,
+            VersionBObservaciones = versionB.Observaciones,
             Cambios = cambios,
             TotalCambios = cambios.Count
         }, null);

@@ -6,6 +6,7 @@ public class HistoriaMedicaDto
     public int PacienteId { get; set; }
     public string PacienteNombre { get; set; } = string.Empty;
     public string? ObservacionesGenerales { get; set; }
+    public FichaClinicaDto? Ficha { get; set; }
     public DateTime FechaActualizacion { get; set; }
 
     // Todas las preguntas del catálogo con su respuesta (si la hay)

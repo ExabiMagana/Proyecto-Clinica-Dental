@@ -302,7 +302,17 @@ public class ClinicaDentalDbContext : DbContext
             new EstadoDental { Id = 5, Nombre = "ExtraccionIndicada", Color = "#FB8C00" },
             new EstadoDental { Id = 6, Nombre = "Protesis", Color = "#8E24AA" },
             new EstadoDental { Id = 7, Nombre = "Corona", Color = "#FDD835" },
-            new EstadoDental { Id = 8, Nombre = "TratamientoPendiente", Color = "#43A047" }
+            new EstadoDental { Id = 8, Nombre = "TratamientoPendiente", Color = "#43A047" },
+            new EstadoDental { Id = 9, Nombre = "EndodonciaIndicada", Color = "#E53935" },
+            new EstadoDental { Id = 10, Nombre = "EndodonciaRealizada", Color = "#1E88E5" },
+            new EstadoDental { Id = 11, Nombre = "CoronaIndicada", Color = "#E53935" },
+            new EstadoDental { Id = 12, Nombre = "CoronaRealizada", Color = "#1E88E5" },
+            new EstadoDental { Id = 13, Nombre = "Absceso", Color = "#E53935" },
+            new EstadoDental { Id = 14, Nombre = "ProtesisFijaIndicada", Color = "#E53935" },
+            new EstadoDental { Id = 15, Nombre = "ProtesisFijaRealizada", Color = "#1E88E5" },
+            new EstadoDental { Id = 16, Nombre = "ProtesisRemovibleIndicada", Color = "#E53935" },
+            new EstadoDental { Id = 17, Nombre = "ProtesisRemovibleRealizada", Color = "#1E88E5" },
+            new EstadoDental { Id = 18, Nombre = "PadecimientoPersonalizado", Color = "#F9A825" }
         );
 
         modelBuilder.Entity<TipoTratamiento>().HasData(

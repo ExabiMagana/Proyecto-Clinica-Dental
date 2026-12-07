@@ -104,9 +104,9 @@ public class OdontogramaController : ControllerBase
     [ProducesResponseType(typeof(OdontogramaComparacionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Comparar([FromQuery] int versionAId, [FromQuery] int versionBId)
+    public async Task<IActionResult> Comparar([FromQuery] int versionAId, [FromQuery] int versionBId, [FromQuery] int? pacienteId = null)
     {
-        var (comparacion, error) = await _service.CompararAsync(versionAId, versionBId);
+        var (comparacion, error) = await _service.CompararAsync(versionAId, versionBId, pacienteId);
         if (error != null)
             return BadRequest(new { mensaje = error });
 

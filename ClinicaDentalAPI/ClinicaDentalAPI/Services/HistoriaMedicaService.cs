@@ -2,11 +2,21 @@
 using ClinicaDentalAPI.DTOs.HistoriaMedica;
 using ClinicaDentalAPI.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace ClinicaDentalAPI.Services;
 
 public class HistoriaMedicaService
 {
+    private const string PrefijoFicha = "@ficha:v1:";
+    private sealed record FichaGuardada(string? Nota, FichaClinicaDto Ficha);
+
+    private static FichaGuardada? LeerFicha(string? valor)
+    {
+        if (valor?.StartsWith(PrefijoFicha, StringComparison.Ordinal) != true) return null;
+        try { return JsonSerializer.Deserialize<FichaGuardada>(valor[PrefijoFicha.Length..]); }
+        catch (JsonException) { return null; }
+    }
     private readonly ClinicaDentalDbContext _db;
 
     public HistoriaMedicaService(ClinicaDentalDbContext db)
@@ -94,7 +104,10 @@ public class HistoriaMedicaService
                 return (null, error, false);
         }
 
-        historia.ObservacionesGenerales = dto.ObservacionesGenerales?.Trim();
+        var nota = dto.ObservacionesGenerales?.Trim();
+        var ficha = dto.Ficha ?? LeerFicha(historia.ObservacionesGenerales)?.Ficha;
+        historia.ObservacionesGenerales = ficha is null
+            ? nota : PrefijoFicha + JsonSerializer.Serialize(new FichaGuardada(nota, ficha));
         historia.FechaActualizacion = DateTime.Now;
 
         
@@ -164,12 +177,14 @@ public class HistoriaMedicaService
             });
         }
 
+        var fichaGuardada = LeerFicha(historia.ObservacionesGenerales);
         return new HistoriaMedicaDto
         {
             Id = historia.Id,
             PacienteId = paciente.Id,
             PacienteNombre = $"{paciente.Nombres} {paciente.Apellidos}".Trim(),
-            ObservacionesGenerales = historia.ObservacionesGenerales,
+            ObservacionesGenerales = fichaGuardada is null ? historia.ObservacionesGenerales : fichaGuardada.Nota,
+            Ficha = fichaGuardada?.Ficha,
             FechaActualizacion = historia.FechaActualizacion,
             Respuestas = lista
         };

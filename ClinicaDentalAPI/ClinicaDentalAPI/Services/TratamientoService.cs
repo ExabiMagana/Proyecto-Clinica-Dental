@@ -13,7 +13,9 @@ public class TratamientoService
         "11","12","13","14","15","16","17","18",
         "21","22","23","24","25","26","27","28",
         "31","32","33","34","35","36","37","38",
-        "41","42","43","44","45","46","47","48"
+        "41","42","43","44","45","46","47","48",
+        "51","52","53","54","55", "61","62","63","64","65",
+        "71","72","73","74","75", "81","82","83","84","85"
     };
 
     private static readonly Dictionary<string, string[]> TransicionesValidas = new()
@@ -40,6 +42,22 @@ public class TratamientoService
             .OrderBy(t => t.Nombre)
             .Select(t => new TipoTratamientoDto { Id = t.Id, Nombre = t.Nombre })
             .ToListAsync();
+    }
+
+    public async Task<TipoTratamientoDto?> ObtenerOCrearTipoAsync(string nombre)
+    {
+        await using var transaccion = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var normalizado = nombre.ToUpperInvariant();
+        var tipo = await _db.TiposTratamiento.FirstOrDefaultAsync(t => t.Nombre.ToUpper() == normalizado);
+        if (tipo is { Activo: false }) return null;
+        if (tipo is null)
+        {
+            tipo = new TipoTratamiento { Nombre = nombre, Activo = true };
+            _db.TiposTratamiento.Add(tipo);
+            await _db.SaveChangesAsync();
+        }
+        await transaccion.CommitAsync();
+        return new TipoTratamientoDto { Id = tipo.Id, Nombre = tipo.Nombre };
     }
 
     public async Task<List<EstadoTratamientoDto>> ObtenerEstadosAsync()
@@ -196,7 +214,7 @@ public class TratamientoService
 
         // Validar diente (si viene)
         if (!string.IsNullOrWhiteSpace(dto.NumeroDiente) && !DientesValidos.Contains(dto.NumeroDiente))
-            return (null, $"Número de diente inválido: '{dto.NumeroDiente}'. Debe usar nomenclatura FDI.");
+            return (null, $"El número de pieza '{dto.NumeroDiente}' no es válido. Usa un número del odontograma.");
 
         // Validar fechas
         if (dto.FechaEstimadaFin.HasValue && dto.FechaEstimadaFin.Value.Date < dto.FechaInicio.Date)
